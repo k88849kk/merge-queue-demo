@@ -1,0 +1,6 @@
+scm:
+  enabled: true
+  owner: vaakdevkrd-cmd
+  repository: merge-queue-demo
+  branch: main
+  commitusingapi: true
