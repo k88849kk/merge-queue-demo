@@ -1,0 +1,5 @@
+services:
+  search:
+    image: registry.example.invalid/search:9.7.0-00000000-SNAPSHOT
+  ui:
+    image: registry.example.invalid/ui:9.7.0-00000000-SNAPSHOT
