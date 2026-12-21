@@ -1,0 +1,20 @@
+queue_rules:
+  - name: default
+    merge_method: squash
+    merge_conditions:
+      - check-success=test (macos-latest)
+      - or:
+          - check-success=test (windows-2025)
+          - check-success=test (windows-latest)
+      - check-success=system-test
+      - check-success=lint
+      - check-success=CLA
+pull_request_rules:
+  - name: squash and merge updatecli PRs after CI passes
+    conditions:
+      - label=automation
+      - head~=^updatecli
+      - -conflict
+    actions:
+      queue:
+        name: default
