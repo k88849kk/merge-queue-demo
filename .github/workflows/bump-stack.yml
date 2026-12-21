@@ -1,0 +1,48 @@
+---
+name: bump-stack-snapshot
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  filter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    outputs:
+      matrix: ${{ steps.generator.outputs.matrix }}
+    steps:
+      - id: generator
+        run: echo 'matrix={"include":[{"branch":"main"}]}' >> "$GITHUB_OUTPUT"
+
+  bump-stack:
+    runs-on: ubuntu-latest
+    needs: [filter]
+    permissions:
+      contents: write
+      pull-requests: write
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.filter.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.branch }}
+
+      - name: Write a new local snapshot id
+        env:
+          BRANCH: ${{ matrix.branch }}
+        run: |
+          mkdir -p /tmp/artifacts-api/snapshots
+          printf '{"build_id":"9.7.0-%08x"}\n' "$GITHUB_RUN_NUMBER" > "/tmp/artifacts-api/snapshots/${BRANCH}.json"
+
+      - uses: updatecli/updatecli-action@8aa7bec31d6463e47c947f06c6b1df7dba276e07 # v3.11.0
+        with:
+          version: v0.125.0
+
+      - run: updatecli --experimental apply --config .ci/updatecli/bump-stack-snapshot.yml --values .ci/updatecli/values.d/scm.yml
+        env:
+          BRANCH: ${{ matrix.branch }}
+          GITHUB_TOKEN: ${{ github.token }}

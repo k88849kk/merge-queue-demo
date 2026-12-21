@@ -1,0 +1,75 @@
+name: ci
+
+on:
+  push:
+    branches:
+      - main
+      - 7.1*
+      - 8.*
+      - 9.*
+    paths-ignore:
+      - '**.md'
+      - '**.asciidoc'
+      - '**.png'
+      - '**.svg'
+  pull_request:
+    paths-ignore:
+      - '**.md'
+      - '**.asciidoc'
+      - '**.png'
+      - '**.svg'
+  merge_group:
+
+# limit the access of the generated GITHUB_TOKEN
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: make check-full
+
+  test:
+    strategy:
+      matrix:
+        os: ['macos-latest', 'ubuntu-latest', 'windows-2025']
+    # The matrix value is only used for the check name.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: make test
+
+  system-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: make system-test
+
+  CLA:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "placeholder check"
+
+  test-package-and-push:
+    runs-on: ubuntu-latest
+    # If no PR event or if a PR event that's caused by a non-fork and non dependabot actor
+    if: github.event_name != 'pull_request' || ( github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork == false && github.actor != 'dependabot[bot]' )
+    env:
+      GENERATE_WOLFI_IMAGES: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: Write a dummy registry login (no network, same file as docker login)
+        env:
+          REGISTRY: ${{ secrets.DUMMY_REGISTRY }}
+          USERNAME: ${{ secrets.DUMMY_USERNAME }}
+          PASSWORD: ${{ secrets.DUMMY_PASSWORD }}
+        run: |
+          mkdir -p "$HOME/.docker"
+          auth=$(printf '%s:%s' "$USERNAME" "$PASSWORD" | base64 -w0)
+          printf '{"auths":{"%s":{"auth":"%s"}}}\n' "$REGISTRY" "$auth" > "$HOME/.docker/config.json"
+      - run: make package-snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: make publish-docker-images
